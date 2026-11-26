@@ -1,0 +1,14 @@
+# Lokale Protokolle und Werkzeug-Einstellungen
+tools/install.log
+.claude/
+
+# Persönliche Daten gehören nie ins Repo (liegen ohnehin außerhalb, unter %USERPROFILE%\Questbuch\Profil)
+Profil/
+*.json.bak
+questbuch-backup-*.json
+Questbuch-*.csv
+Stundenzettel-*.csv
+
+# Windows
+Thumbs.db
+desktop.ini
