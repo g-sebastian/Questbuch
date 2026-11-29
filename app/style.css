@@ -711,3 +711,7 @@ h1 .qtag { font-size: 14px; }
 @media (max-width: 760px) { .brand span { display: none; } .brand { margin-right: 4px; } .timer-pill .tp-title { display: none; } }
 body { grid-template-columns: minmax(0, 1fr); }
 #topbar { min-width: 0; }
+
+/* Lange Dialoge (z. B. Einstellungen) scrollen innerhalb des Fensters */
+.overlay { padding: min(11vh, 80px) 16px 24px; }
+.overlay > .modal { max-height: calc(100vh - min(11vh, 80px) - 24px); overflow-y: auto; overscroll-behavior: contain; }
