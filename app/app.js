@@ -65,7 +65,7 @@ const norm = s => s.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 const IC = {
   search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
-  gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'),
+  gear: svg('<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>'),
   cloud: svg('<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5H7z"/>'),
   help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>'),
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
@@ -498,7 +498,7 @@ function renderTopbar() {
     <button class="searchbtn" data-act="palette" title="Befehle (Strg+K)">${IC.search}<span>Suchen …</span><kbd>Strg K</kbd></button>
     <button class="iconbtn" data-act="log-time" title="Zeit nachtragen (Z)">${IC.clock}</button>
     <button class="syncpill" id="syncpill" data-act="sync-now" hidden></button>
-    <button class="iconbtn" data-act="settings" title="Einstellungen">${IC.gear}</button>
+    <button class="iconbtn" data-act="settings" title="Einstellungen (Taste ,)">${IC.gear}</button>
     <button class="iconbtn" data-act="help" title="Tastenkürzel (?)">${IC.help}</button>`;
   try { renderSyncPill(); } catch (e) { }
 }
@@ -2090,7 +2090,7 @@ function openQuestModal(q) {
 
 function openHelp() {
   const keys = [
-    ['Heute', 'H'], ['Woche', 'W'], ['Stundenplan', 'P'], ['Klausuren', 'K'], ['Fächer', 'Q'], ['Rückblick', 'R'], ['Fokus', 'F'], ['Meine Daten', 'D'],
+    ['Heute', 'H'], ['Woche', 'W'], ['Stundenplan', 'P'], ['Klausuren', 'K'], ['Fächer', 'Q'], ['Rückblick', 'R'], ['Fokus', 'F'], ['Meine Daten', 'D'], ['Einstellungen', ','],
     ['Neu in der aktuellen Ansicht (Aufgabe, Termin, Klausur, Fach)', 'N'], ['Neues Fach (überall)', 'Shift Q'], ['Befehlsmenü / Suche', 'Strg K'], ['Zeit nachtragen', 'Z'], ['Timer der Auswahl starten / stoppen', 'S'], ['Fach lernen (ohne Aufgabe)', 'L'], ['Fokus starten / pausieren', 'Leertaste (im Fokus)'],
     ['Im Fokus erledigen', 'Strg ↵'], ['Aufgabe auswählen', '↑ ↓'], ['Auswahl abhaken', 'Leertaste / X'],
     ['Auswahl fokussieren', '↵'], ['Auswahl bearbeiten', 'E'], ['Auswahl auf heute / morgen / ungeplant', 'T / M / B'],
@@ -2197,7 +2197,8 @@ function paletteItems(q) {
   A('Einstellungen', '◐', 'Design wechseln (Hell/Dunkel/System)', '', () => { const o = ['system', 'light', 'dark']; S.settings.theme = o[(o.indexOf(S.settings.theme) + 1) % 3]; commit(); toast('Design: ' + { system: 'System', light: 'Hell', dark: 'Dunkel' }[S.settings.theme]); });
   A('Einstellungen', '⌨', S.settings.showKeys === false ? 'Kürzel-Leiste einblenden' : 'Kürzel-Leiste ausblenden', '', () => { S.settings.showKeys = S.settings.showKeys === false; commit(); });
   A('Einstellungen', '♪', S.settings.sound ? 'Abhak-Sound ausschalten' : 'Abhak-Sound einschalten', '', () => { S.settings.sound = !S.settings.sound; commit(); });
-  A('Einstellungen', '⚙', 'Einstellungen', '', openSettings);
+  A('Einstellungen', '⚙', 'Einstellungen', '', openSettings, ',');
+  A('Einstellungen', '☁', 'Sync zwischen Geräten einrichten', '', openSyncModal);
   A('Einstellungen', '⇩', 'Backup exportieren', '', exportData);
   A('Einstellungen', '?', 'Tastenkürzel', '', openHelp, '?');
   activeQuests().forEach(x => A('Lernen', '▶', `${x.name} lernen`, 'Lernzeit ohne Aufgabe starten', () => studyNow(x.id), 'L'));
@@ -2439,6 +2440,7 @@ document.addEventListener('keydown', e => {
     case 'p': case 'P': handled(); go('timetable'); break;
     case 'k': case 'K': handled(); go('exams'); break;
     case 'd': case 'D': handled(); go('data'); break;
+    case ',': handled(); openSettings(); break;
     case 'r': case 'R': handled(); go('review', { reviewOffset: 0 }); break;
     case 'q': handled(); go('quests', { questId: null }); break;
     case 'Q': handled(); openQuestModal(); break;
