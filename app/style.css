@@ -680,3 +680,18 @@ h1 .qtag { font-size: 14px; }
 .data-scroll { overflow: auto; max-height: 60vh; border: 1px solid var(--line); border-radius: 8px; }
 .data-table td { padding: 7px 10px; font-size: 12.5px; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .data-table thead td { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; z-index: 1; }
+
+/* ---- Sync ---- */
+.syncpill { display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 8px; border-radius: 8px; border: 0; background: none; color: var(--muted); cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; }
+.syncpill svg { width: 18px; height: 18px; }
+.syncpill:hover { background: var(--surface-2, rgba(127,127,127,.12)); }
+.syncpill.ok span { color: #4aa36c; }
+.syncpill.pending span { color: var(--muted); }
+.syncpill.busy span { display: inline-block; animation: spin 1s linear infinite; }
+.syncpill.off, .syncpill.off span { color: var(--hours, #d9a441); }
+.syncpill.err, .syncpill.err span { color: #e05a4f; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.sync-steps { margin: 0 0 14px; padding-left: 20px; font-size: 13px; line-height: 1.6; }
+.sync-steps code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--surface-2, rgba(127,127,127,.14)); }
+.sync-steps a { color: var(--accent); }
+.warn { color: #e05a4f; }

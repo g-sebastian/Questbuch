@@ -1,11 +1,31 @@
 ﻿# Questbuch
 
-Ein Uni-Planer für Windows. Er verbindet Fächer mit Wochenzielen und ECTS-Pensum, einen Tagesplan mit Zeitleiste, einen Wochenplan, Stundenplan, Klausuren und einen Stundenzettel für Tutor-Jobs. Der Rückblick zeigt, ob du genug Zeit in deine Fächer steckst. Alles läuft lokal, ohne Konto und ohne Cloud.
+Ein Uni-Planer für Windows und Linux. Er verbindet Fächer mit Wochenzielen und ECTS-Pensum, einen Tagesplan mit Zeitleiste, einen Wochenplan, Stundenplan, Klausuren und einen Stundenzettel für Tutor-Jobs. Der Rückblick zeigt, ob du genug Zeit in deine Fächer steckst. Alles läuft lokal. Optional synchronisiert Questbuch deine Daten über ein privates GitHub-Repo zwischen mehreren Geräten.
 
 ## Installation / Update
-`Installieren.cmd` doppelklicken. Das Skript kopiert die App nach `%USERPROFILE%\Questbuch`,
-baut den Starter `Questbuch.exe` und legt die Verknüpfung „Questbuch“ auf dem Desktop und im
-Startmenü an. Deine Daten bleiben bei jedem Update erhalten.
+**Windows:** `Installieren.cmd` doppelklicken. Das Skript kopiert die App nach `%USERPROFILE%\Questbuch`, baut den Starter `Questbuch.exe` und legt die Verknüpfung „Questbuch“ auf dem Desktop und im Startmenü an.
+
+**Linux** (z. B. Omarchy/Arch, braucht Chromium, Chrome, Brave oder Edge):
+```bash
+git clone https://github.com/g-sebastian/Questbuch.git ~/Questbuch
+cd ~/Questbuch && ./install-linux.sh
+```
+Danach findest du Questbuch im App-Menü (Omarchy: Super + Leertaste) oder startest es mit `questbuch`. Ein Update holst du mit `git pull && ./install-linux.sh`.
+
+Deine Daten bleiben bei jedem Update erhalten.
+
+## Sync zwischen Geräten
+Questbuch kann deine Daten automatisch zwischen mehreren Laptops abgleichen, auch zwischen Windows und Linux. Dafür liegen sie als eine Datei in einem **privaten** GitHub-Repository.
+1. Auf GitHub ein privates Repo anlegen, z. B. `questbuch-daten`.
+2. Unter *Settings → Developer settings → Fine-grained tokens* einen Token anlegen:
+   - Repository access: *Only select repositories* → nur `questbuch-daten`
+   - Permissions: *Contents: Read and write*
+3. In Questbuch unter ⚙ → „Sync zwischen Geräten“ → „Einrichten“ Repo und Token eintragen. Auf dem zweiten Gerät machst du dasselbe.
+
+Ab dann läuft alles automatisch: beim Start, etwa 20 Sekunden nach jeder Änderung, alle 3 Minuten, beim Minimieren und wenn du das Fenster wieder öffnest. Das Wolken-Symbol oben zeigt den Status (✓ synchronisiert, • steht aus, ! offline oder Fehler), ein Klick darauf synchronisiert sofort.
+- Änderungen auf beiden Geräten werden pro Eintrag zusammengeführt. Hast du denselben Eintrag auf beiden Geräten geändert, gewinnt das Gerät, das gerade synchronisiert.
+- Offline arbeiten geht problemlos. Die Änderungen werden nachgeholt, sobald wieder Internet da ist.
+- Der Token bleibt nur auf dem jeweiligen Gerät gespeichert und wird nie mit synchronisiert.
 
 ## Ansichten
 - **Heute**: Ganz oben steht dein Datum mit den Stunden von heute im Vergleich zum Tagesziel. Darunter zeigt eine Leiste jedes Fach mit seinen Stunden in dieser Woche, gemessen am Wochenziel. Ein Strich markiert den Soll-Stand bis heute, daneben steht „x h voraus“ oder „x h hinterher“.
@@ -82,7 +102,7 @@ Das **Tagesziel** ist die Summe der Wochenziele geteilt durch deine Lerntage pro
 | ? | Alle Tastenkürzel |
 
 ## Deine Daten
-- **Code und Daten sind getrennt:** Der Code liegt in diesem Ordner (`Quellcode`) bzw. installiert unter `%USERPROFILE%\Questbuch\app`. Deine persönlichen Daten liegen ausschließlich im Browser-Speicher des eigenen Edge-Profils unter `%USERPROFILE%\Questbuch\Profil`. Dieser Ordner ist Edges interne Datenbank und nicht zum direkten Lesen gedacht.
+- **Code und Daten sind getrennt:** Der Code liegt in diesem Repository bzw. installiert unter `%USERPROFILE%\Questbuch\app` (Linux: `~/.local/share/questbuch/app`). Deine persönlichen Daten liegen im Browser-Speicher des eigenen App-Profils unter `%USERPROFILE%\Questbuch\Profil` (Linux: `~/.local/share/questbuch/profil`). Mit Sync liegt zusätzlich eine Kopie in deinem privaten Daten-Repo, nie im Code-Repo. Dieser Ordner ist Edges interne Datenbank und nicht zum direkten Lesen gedacht.
 - **Einsehen:** Taste **D** oder ⚙ → „Meine Daten“ zeigt alles als Tabellen: Fächer, Aufgaben, Zeiten, Stundenplan und Klausuren. Jede Tabelle lässt sich als CSV für Excel exportieren.
 - **Sichern:** „Alles sichern (JSON)“ lädt eine komplette Sicherung in den Ordner Downloads. Wiederherstellen kannst du sie unter ⚙ → Importieren. Die Seite zeigt auch, wann du zuletzt gesichert hast.
 
@@ -91,6 +111,7 @@ Das **Tagesziel** ist die Summe der Wochenziele geteilt durch deine Lerntage pro
   - `app/` ist die eigentliche App: `index.html`, `app.js` (gesamte Logik) und `style.css`. Es ist reines HTML, CSS und JavaScript, ohne Framework, Abhängigkeiten oder Build-Schritt.
   - `tools/Launcher.cs` ist der Starter `Questbuch.exe` (C#). `Installieren.ps1` kompiliert ihn beim Installieren und öffnet die App in einem eigenen Edge-Fenster (`--app`, eigenes Profil).
   - `Installieren.ps1` / `Installieren.cmd` erledigen Installation und Update: App kopieren, Starter bauen, Desktop- und Startmenü-Verknüpfung anlegen.
+  - `install-linux.sh` installiert unter Linux: App kopieren, Starter `~/.local/bin/questbuch` und Menüeintrag (`.desktop`) anlegen.
   - `tools/make-icon.ps1` erzeugt die Icons (PNG/ICO) aus `tools/icons/c-fahne.svg`.
 - **Lokal ausprobieren:** `app/index.html` direkt im Browser öffnen oder einen beliebigen statischen Webserver auf `app/` zeigen lassen.
 - **Datenmodell:** ein JSON-Objekt im `localStorage` unter dem Schlüssel `questbuch.v1` (`quests`, `tasks`, `sessions`, `timetable`, `exams`, `settings`). Änderungen am Format laufen über `migrate()` in `app.js`.

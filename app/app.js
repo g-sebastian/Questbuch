@@ -66,6 +66,7 @@ const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" str
 const IC = {
   search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'),
   gear: svg('<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'),
+  cloud: svg('<path d="M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5H7z"/>'),
   help: svg('<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>'),
   check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
   play: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.9l10.4-6.5a1 1 0 0 0 0-1.8L9.5 4.6A1 1 0 0 0 8 5.5z"/></svg>',
@@ -166,7 +167,7 @@ const UI = { view: 'today', questId: null, weekOffset: 0, reviewOffset: 0, sel: 
 
 let saveFailed = false;
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; }
+  try { localStorage.setItem(KEY, JSON.stringify(S)); saveFailed = false; try { if (!SY.applying) scheduleSync(); } catch (e) { } }
   catch (e) { if (!saveFailed) toast('Speichern fehlgeschlagen – bitte Daten exportieren.'); saveFailed = true; }
 }
 function commit() { save(); render(); }
@@ -496,8 +497,10 @@ function renderTopbar() {
     ${at ? `<button class="timer-pill" data-act="go" data-v="focus" title="Zum Fokus"><span class="pulse"></span><span class="tp-title">${esc(at.title)}</span><span class="js-clock">00:00</span></button>` : ''}
     <button class="searchbtn" data-act="palette" title="Befehle (Strg+K)">${IC.search}<span>Suchen …</span><kbd>Strg K</kbd></button>
     <button class="iconbtn" data-act="log-time" title="Zeit nachtragen (Z)">${IC.clock}</button>
+    <button class="syncpill" id="syncpill" data-act="sync-now" hidden></button>
     <button class="iconbtn" data-act="settings" title="Einstellungen">${IC.gear}</button>
     <button class="iconbtn" data-act="help" title="Tastenkürzel (?)">${IC.help}</button>`;
+  try { renderSyncPill(); } catch (e) { }
 }
 
 /* ---- Tastenkürzel-Leiste (passt sich an Ansicht und Auswahl an) ---- */
@@ -1013,6 +1016,209 @@ function dataCsv(tab) {
   const rows = DATA_TABLES[tab].rows();
   downloadFile(`Questbuch-${DATA_TABLES[tab].label}-${today()}.csv`, '﻿' + rows.map(r => r.map(csvCell).join(';')).join('\r\n'), 'text/csv;charset=utf-8');
   toast('CSV gespeichert (Downloads) – öffnet sich in Excel');
+}
+
+/* ---------------- Sync über ein privates GitHub-Repo ----------------
+   Die Daten liegen als eine JSON-Datei im Repo. Jedes Gerät merkt sich den zuletzt
+   synchronisierten Stand („Basis“) und führt per Drei-Wege-Merge zusammen:
+   nur lokal geändert → lokal, nur entfernt geändert → entfernt, beides → lokal gewinnt.
+   Zugangsdaten und Basis bleiben nur auf diesem Gerät (nicht in den synchronisierten Daten). */
+const SYNC_KEY = 'questbuch.sync', BASE_KEY = 'questbuch.syncbase';
+const SYNC_COLLS = ['quests', 'tasks', 'sessions', 'timetable', 'exams'];
+const SY = { cfg: null, state: 'off', last: 0, err: '', running: false, again: false, timer: null };
+try { SY.cfg = JSON.parse(localStorage.getItem(SYNC_KEY) || 'null'); } catch (e) { SY.cfg = null; }
+if (SY.cfg) SY.state = 'idle';
+
+const jeq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const clone = x => x === undefined ? undefined : JSON.parse(JSON.stringify(x));
+/* Einzelwert: hat sich lokal etwas gegenüber der Basis geändert, gewinnt lokal – sonst der entfernte Stand */
+function pick3(hasBase, b, l, r) {
+  if (!hasBase) return r !== undefined ? r : l;
+  return jeq(l, b) ? (r !== undefined ? r : l) : l;
+}
+function mergeColl(base, local, remote) {
+  const lm = new Map((local || []).map(x => [x.id, x])), rm = new Map((remote || []).map(x => [x.id, x]));
+  const bm = base ? new Map(base.map(x => [x.id, x])) : null, out = [];
+  const decide = id => {
+    const L = lm.get(id), R = rm.get(id);
+    if (!bm) return R || L;                                   // erster Abgleich: alles vereinigen
+    const B = bm.get(id);
+    if (L && R) return jeq(L, B) ? R : L;                     // beide da: wer geändert hat, gewinnt (lokal bei Konflikt)
+    if (L) return B ? (jeq(L, B) ? null : L) : L;             // entfernt gelöscht? nur löschen, wenn lokal unverändert
+    return B ? (jeq(R, B) ? null : R) : R;                    // lokal gelöscht? nur löschen, wenn entfernt unverändert
+  };
+  const seen = new Set();
+  [...lm.keys(), ...rm.keys()].forEach(id => { if (seen.has(id)) return; seen.add(id); const v = decide(id); if (v) out.push(clone(v)); });
+  return out;
+}
+function mergeObj(base, local, remote) {
+  const out = {}, keys = new Set([...Object.keys(local || {}), ...Object.keys(remote || {})]);
+  keys.forEach(k => { const v = pick3(!!base, base ? base[k] : undefined, (local || {})[k], (remote || {})[k]); if (v !== undefined) out[k] = clone(v); });
+  return out;
+}
+function merge3(base, local, remote) {
+  const out = {}, keys = new Set([...Object.keys(local), ...Object.keys(remote)]);
+  keys.forEach(k => {
+    if (SYNC_COLLS.includes(k)) out[k] = mergeColl(base && base[k], local[k], remote[k]);
+    else if (k === 'settings') out[k] = mergeObj(base && base.settings, local.settings, remote.settings);
+    else if (k === 'migrations') out[k] = Object.assign({}, remote[k], local[k]);
+    else if (k === 'ttSkip') out[k] = [...new Set([...(remote[k] || []), ...(local[k] || [])])];
+    else { const v = pick3(!!base, base ? base[k] : undefined, local[k], remote[k]); if (v !== undefined) out[k] = clone(v); }
+  });
+  return out;
+}
+/* GitHub-Contents-API */
+const b64enc = str => { const by = new TextEncoder().encode(str); let bin = ''; for (let i = 0; i < by.length; i += 0x8000) bin += String.fromCharCode.apply(null, by.subarray(i, i + 0x8000)); return btoa(bin); };
+const b64dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0)));
+const ghHdr = (cfg, accept = 'application/vnd.github+json') => ({ Authorization: `Bearer ${cfg.token}`, Accept: accept, 'X-GitHub-Api-Version': '2022-11-28' });
+const ghUrl = cfg => `https://api.github.com/repos/${cfg.repo}/contents/${encodeURIComponent(cfg.path || 'questbuch-daten.json')}`;
+function ghError(status) {
+  if (status === 401) return 'Token ungültig oder abgelaufen';
+  if (status === 403) return 'Kein Zugriff (Token-Rechte prüfen: Contents → Read and write)';
+  if (status === 404) return 'Repo nicht gefunden oder Token hat keinen Zugriff darauf';
+  return 'GitHub-Fehler ' + status;
+}
+async function ghGet(cfg) {
+  const r = await fetch(ghUrl(cfg), { headers: ghHdr(cfg), cache: 'no-store' });
+  if (r.status === 404) return { data: null, sha: null };
+  if (!r.ok) throw new Error(ghError(r.status));
+  const j = await r.json();
+  let txt = j.content && j.encoding === 'base64' ? b64dec(j.content) : null;
+  if (txt == null) { // größer als 1 MB: Inhalt separat als Rohdaten holen
+    const r2 = await fetch(ghUrl(cfg), { headers: ghHdr(cfg, 'application/vnd.github.raw'), cache: 'no-store' });
+    if (!r2.ok) throw new Error(ghError(r2.status));
+    txt = await r2.text();
+  }
+  return { data: JSON.parse(txt), sha: j.sha };
+}
+async function ghPut(cfg, str, sha) {
+  const body = { message: `Sync von ${cfg.device || 'Gerät'}`, content: b64enc(str) };
+  if (sha) body.sha = sha;
+  const r = await fetch(ghUrl(cfg), { method: 'PUT', headers: { ...ghHdr(cfg), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (r.status === 409 || r.status === 422) return false; // inzwischen von einem anderen Gerät geändert → neu zusammenführen
+  if (!r.ok) throw new Error(ghError(r.status));
+  return true;
+}
+function normalizeState() {
+  S = Object.assign(defaults(), S);
+  S.settings = Object.assign(defaults().settings, S.settings || {});
+  SYNC_COLLS.forEach(k => { if (!Array.isArray(S[k])) S[k] = []; });
+}
+function setSyncState(state, err = '') { SY.state = state; SY.err = err; renderSyncPill(); }
+async function syncNow(manual = false) {
+  const cfg = SY.cfg; if (!cfg) return;
+  if (SY.running) { SY.again = true; return; }
+  if (UI.modal || UI.drag) { scheduleSync(5000); return; } // nicht mitten in einer Bearbeitung austauschen
+  clearTimeout(SY.timer); SY.running = true; setSyncState('syncing');
+  try {
+    let done = false;
+    for (let attempt = 0; attempt < 4 && !done; attempt++) {
+      const before = JSON.stringify(S);
+      const { data: remote, sha } = await ghGet(cfg);
+      if (UI.modal || UI.drag || JSON.stringify(S) !== before) { if (attempt < 3) continue; scheduleSync(5000); break; }
+      let base = null; try { base = JSON.parse(localStorage.getItem(BASE_KEY) || 'null'); } catch (e) { }
+      const local = JSON.parse(before);
+      const merged = remote ? merge3(base, local, remote) : local;
+      const mStr = JSON.stringify(merged);
+      if (mStr !== before) {
+        SY.applying = true; S = merged; normalizeState(); save(); SY.applying = false;
+        if (!busy()) render(); else UI.needRender = true;
+      }
+      const out = JSON.stringify(S);
+      if (!remote || out !== JSON.stringify(remote)) { if (!(await ghPut(cfg, out, sha))) continue; }
+      try { localStorage.setItem(BASE_KEY, out); } catch (e) { }
+      SY.last = Date.now(); done = true; setSyncState('ok');
+      if (manual) toast('Synchronisiert ✓');
+    }
+    if (!done && SY.state === 'syncing') setSyncState('idle');
+  } catch (e) {
+    setSyncState(navigator.onLine === false || e instanceof TypeError ? 'offline' : 'error', e.message || String(e));
+    if (manual) toast('Sync fehlgeschlagen: ' + (SY.err || 'keine Verbindung'));
+    scheduleSync(60000);
+  }
+  SY.running = false;
+  if (SY.again) { SY.again = false; scheduleSync(1500); }
+}
+function scheduleSync(ms = 20000) {
+  if (!SY.cfg) return;
+  clearTimeout(SY.timer); SY.timer = setTimeout(() => syncNow(), ms);
+  if (SY.state === 'ok') { SY.state = 'pending'; renderSyncPill(); }
+}
+function renderSyncPill() {
+  const el = $('#syncpill'); if (!el) return;
+  if (!SY.cfg) { el.hidden = true; return; }
+  el.hidden = false;
+  const ago = SY.last ? Math.round((Date.now() - SY.last) / 60000) : null;
+  const map = {
+    ok: ['ok', '✓', `Synchronisiert${ago != null ? (ago < 1 ? ' gerade eben' : ` vor ${ago} min`) : ''}`],
+    pending: ['pending', '•', 'Änderungen werden gleich synchronisiert'],
+    syncing: ['busy', '⟳', 'Synchronisiere …'],
+    idle: ['pending', '•', 'Noch nicht synchronisiert'],
+    offline: ['off', '!', 'Offline – wird nachgeholt, sobald Internet da ist'],
+    error: ['err', '!', 'Sync-Fehler: ' + SY.err],
+  };
+  const [cls, sym, tip] = map[SY.state] || map.idle;
+  el.className = 'syncpill ' + cls; el.title = tip + ' · Klick: jetzt synchronisieren';
+  el.innerHTML = `${IC.cloud}<span>${sym}</span>`;
+}
+function syncDisconnect(keepMsg) {
+  SY.cfg = null; clearTimeout(SY.timer);
+  try { localStorage.removeItem(SYNC_KEY); localStorage.removeItem(BASE_KEY); } catch (e) { }
+  setSyncState('off'); if (keepMsg !== false) toast('Sync getrennt – die Daten im GitHub-Repo bleiben erhalten');
+}
+function openSyncModal() {
+  const c = SY.cfg || {};
+  const defDevice = /Win/i.test(navigator.platform) ? 'Windows-Laptop' : /Linux/i.test(navigator.platform) ? 'Linux-Laptop' : 'Laptop';
+  openModal(`<form class="modal wide" id="syncForm"><h3>Sync zwischen deinen Geräten</h3>
+    <ol class="sync-steps">
+      <li>Auf GitHub ein <b>privates</b> Repository anlegen, z. B. <code>questbuch-daten</code> – <a href="https://github.com/new" target="_blank" rel="noopener">github.com/new</a>.</li>
+      <li>Einen <b>Fine-grained Token</b> erstellen – <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Token anlegen</a>:
+        Repository access → <i>Only select repositories</i> → nur dieses Repo · Permissions → <i>Contents: Read and write</i> · Ablauf z. B. 1 Jahr.</li>
+      <li>Repo und Token hier eintragen. Auf dem zweiten Laptop dasselbe Repo eintragen (eigener oder derselbe Token).</li>
+    </ol>
+    <div class="row">
+      <label>Repository (Besitzer/Name)<input class="field" name="repo" autocomplete="off" placeholder="dein-name/questbuch-daten" value="${esc(c.repo || '')}" required></label>
+      <label>Name dieses Geräts<input class="field" name="device" autocomplete="off" value="${esc(c.device || defDevice)}"></label>
+    </div>
+    <label>Token<input class="field" name="token" type="password" autocomplete="off" placeholder="github_pat_…" value="${esc(c.token || '')}" required></label>
+    <div class="hint">Der Token bleibt nur auf diesem Gerät gespeichert und wird nie mit synchronisiert. Danach läuft alles automatisch: beim Start, kurz nach jeder Änderung, alle paar Minuten und wenn du das Fenster wieder öffnest.</div>
+    <div class="hint js-sync-msg"></div>
+    <div class="actions">${SY.cfg ? '<button type="button" class="btn ghost danger" data-disc>Trennen</button>' : ''}<span class="grow"></span>
+      <button type="button" class="btn ghost" data-close>Abbrechen</button><button class="btn primary">Verbinden &amp; synchronisieren</button></div></form>`, 'sync', () => {
+    const f = $('#syncForm'), msg = $('.js-sync-msg', f);
+    f.querySelector('[data-close]').onclick = closeModal;
+    const disc = f.querySelector('[data-disc]'); if (disc) disc.onclick = () => { closeModal(); syncDisconnect(); render(); };
+    // Links im eigenen App-Fenster nicht verlassen
+    $$('a[target=_blank]', f).forEach(a => a.onclick = ev => { ev.preventDefault(); window.open(a.href, '_blank', 'noopener'); });
+    f.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      const cfg = { repo: f.repo.value.trim().replace(/^https?:\/\/github\.com\//, '').replace(/\.git$/, '').replace(/\/$/, ''), token: f.token.value.trim(), device: f.device.value.trim() || defDevice, path: 'questbuch-daten.json' };
+      if (!/^[\w.-]+\/[\w.-]+$/.test(cfg.repo)) { msg.textContent = 'Bitte als „besitzer/name“ angeben, z. B. dein-name/questbuch-daten.'; return; }
+      msg.textContent = 'Prüfe Zugriff …';
+      try {
+        const r = await fetch(`https://api.github.com/repos/${cfg.repo}`, { headers: ghHdr(cfg), cache: 'no-store' });
+        if (!r.ok) throw new Error(ghError(r.status));
+        const info = await r.json();
+        if (!info.private) { msg.innerHTML = '<b class="warn">Dieses Repository ist öffentlich.</b> Deine Daten wären für alle sichtbar – bitte unter Settings auf „Private“ stellen.'; return; }
+        if (info.permissions && !info.permissions.push) { msg.textContent = 'Der Token darf nicht schreiben – bei Permissions „Contents: Read and write“ wählen.'; return; }
+      } catch (e) { msg.textContent = e.message === 'Failed to fetch' ? 'Keine Verbindung zu GitHub.' : e.message; return; }
+      const changedRepo = !SY.cfg || SY.cfg.repo !== cfg.repo;
+      SY.cfg = cfg;
+      try { localStorage.setItem(SYNC_KEY, JSON.stringify(cfg)); if (changedRepo) localStorage.removeItem(BASE_KEY); } catch (e) { }
+      closeModal(); setSyncState('idle'); await syncNow(true); render();
+    });
+  });
+}
+function initSync() {
+  if (!SY.cfg) return;
+  renderSyncPill();
+  setTimeout(() => syncNow(), 800);
+  setInterval(() => { if (!SY.running) syncNow(); }, 3 * 60000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { if (SY.state === 'pending') syncNow(); }   // vor dem Schließen/Minimieren noch hochladen
+    else if (Date.now() - SY.last > 30000) syncNow();                                         // beim Zurückkommen neue Daten holen
+  });
+  window.addEventListener('online', () => syncNow());
 }
 
 /* ---- Fokus ---- */
@@ -1645,6 +1851,7 @@ let liveCount = 0;
 setInterval(() => {
   updateLive();
   if (today() !== UI.lastDay) { UI.lastDay = today(); UI.tlDay = null; rollOver(); if (!busy()) render(); }
+  if (UI.needRender && !busy()) { UI.needRender = false; render(); }
   if (++liveCount % 30 === 0 && !busy() && UI.view !== 'focus' && (S.active || UI.view === 'today')) render();
 }, 1000);
 function busy() {
@@ -1908,6 +2115,7 @@ function openSettings() {
     <div class="set-row"><div>Kürzel-Leiste anzeigen<small>Zeigt unten die passenden Tastenkürzel zur aktuellen Ansicht</small></div><input type="checkbox" id="keys" ${S.settings.showKeys !== false ? 'checked' : ''}></div>
     <div class="set-row"><div>Abhak-Sound<small>Das befriedigende „Tick“, wenn etwas erledigt ist</small></div><input type="checkbox" id="snd" ${S.settings.sound ? 'checked' : ''}></div>
     <div class="set-row"><div>Benachrichtigungen<small>Wenn ein Fokus-Ziel erreicht ist</small></div><button class="btn" id="notif">${('Notification' in window && Notification.permission === 'granted') ? 'Aktiv ✓' : 'Erlauben'}</button></div>
+    <div class="set-row"><div>Sync zwischen Geräten<small>${SY.cfg ? `Verbunden mit <b>${esc(SY.cfg.repo)}</b> als „${esc(SY.cfg.device || '')}“${SY.last ? ' · zuletzt ' + hm(SY.last) : ''}` : 'Automatischer Abgleich über ein privates GitHub-Repo, z. B. mit deinem zweiten Laptop'}</small></div><div style="display:flex;gap:6px">${SY.cfg ? '<button class="btn" id="syncnow">Jetzt</button>' : ''}<button class="btn" id="syncset">${SY.cfg ? 'Verwalten' : 'Einrichten'}</button></div></div>
     <div class="set-row"><div>Meine Daten<small>Alle gespeicherten Fächer, Aufgaben, Zeiten, Termine und Klausuren als Tabellen ansehen und exportieren (Taste D)</small></div><button class="btn" data-act="my-data">Ansehen</button></div>
     <div class="set-row"><div>Datensicherung<small>Alles liegt lokal auf diesem PC. Exportiere regelmäßig ein Backup.</small></div><div style="display:flex;gap:6px"><button class="btn" id="exp">Exportieren</button><button class="btn" id="imp">Importieren</button></div></div>
     <div class="set-row"><div>Alle Daten löschen<small>Kann nicht rückgängig gemacht werden</small></div><button class="btn danger" id="wipe">Löschen …</button></div>
@@ -1929,9 +2137,11 @@ function openSettings() {
     $('#notif', ov).onclick = async e => { try { const p = await Notification.requestPermission(); e.target.textContent = p === 'granted' ? 'Aktiv ✓' : 'Blockiert'; } catch (x) { e.target.textContent = 'Nicht verfügbar'; } };
     $('#exp', ov).onclick = exportData;
     $('[data-act="my-data"]', ov).onclick = () => go('data');
+    $('#syncset', ov).onclick = () => { closeModal(); openSyncModal(); };
+    const sn = $('#syncnow', ov); if (sn) sn.onclick = () => { closeModal(); syncNow(true); };
     $('#imp', ov).onclick = () => $('#impfile', ov).click();
     $('#impfile', ov).onchange = e => importData(e.target.files[0]);
-    $('#wipe', ov).onclick = () => { if (confirm('Wirklich ALLE Fächer, Aufgaben und Zeiten löschen?')) { S = defaults(); closeModal(); commit(); toast('Alle Daten gelöscht'); } };
+    $('#wipe', ov).onclick = () => { if (confirm('Wirklich ALLE Fächer, Aufgaben und Zeiten auf diesem Gerät löschen?' + (SY.cfg ? ' Der Sync wird dabei getrennt, die Daten im GitHub-Repo bleiben erhalten.' : ''))) { if (SY.cfg) syncDisconnect(false); S = defaults(); closeModal(); commit(); toast('Alle Daten gelöscht'); } };
   });
 }
 function exportData() {
@@ -2077,6 +2287,7 @@ const ACT = {
   palette: () => openPalette(),
   settings: () => openSettings(),
   help: () => openHelp(),
+  'sync-now': () => syncNow(true),
 };
 function defaultsForNew() {
   if (UI.view === 'quests' && UI.questId) return { questId: UI.questId, date: null };
@@ -2283,3 +2494,4 @@ window.addEventListener('beforeunload', save);
 UI.lastDay = today(); rollOver();
 render();
 setTimeout(checkStaleTimer, 400);
+initSync();
