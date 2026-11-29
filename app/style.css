@@ -695,3 +695,19 @@ h1 .qtag { font-size: 14px; }
 .sync-steps code { font-size: 12px; padding: 1px 5px; border-radius: 4px; background: var(--surface-2, rgba(127,127,127,.14)); }
 .sync-steps a { color: var(--accent); }
 .warn { color: #e05a4f; }
+
+/* Kopfleiste: Zahnrad, Hilfe & Co. bleiben immer sichtbar – die Reiter weichen aus */
+#topbar > * { flex: none; }
+#topbar > .grow { flex: 1 1 0; min-width: 8px; }
+#topbar nav { flex: 0 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+#topbar nav::-webkit-scrollbar { display: none; }
+#topbar .nav { flex: none; white-space: nowrap; }
+#topbar .timer-pill { flex: 0 1 auto; min-width: 90px; }
+@media (max-width: 1350px) {
+  .searchbtn { min-width: 0; } .searchbtn span, .searchbtn kbd { display: none; }
+  .timer-pill { max-width: 200px; }
+}
+@media (max-width: 1200px) { .nav .navk { display: none; } .nav { padding: 6px 9px; } }
+@media (max-width: 760px) { .brand span { display: none; } .brand { margin-right: 4px; } .timer-pill .tp-title { display: none; } }
+body { grid-template-columns: minmax(0, 1fr); }
+#topbar { min-width: 0; }
