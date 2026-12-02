@@ -1036,6 +1036,19 @@ function pick3(hasBase, b, l, r) {
   if (!hasBase) return r !== undefined ? r : l;
   return jeq(l, b) ? (r !== undefined ? r : l) : l;
 }
+/* Ein Eintrag, auf beiden Geräten vorhanden: pro Feld gewinnt, wer es geändert hat.
+   So geht z. B. „abgehakt“ von Gerät A nicht verloren, wenn Gerät B dieselbe Aufgabe
+   automatisch auf heute verschoben hat. Nur wenn beide dasselbe Feld ändern, gewinnt lokal. */
+function mergeRecord(B, L, R) {
+  if (jeq(L, B)) return R;
+  if (jeq(R, B)) return L;
+  const out = {}, keys = new Set([...Object.keys(B), ...Object.keys(L), ...Object.keys(R)]);
+  keys.forEach(k => {
+    const v = jeq(L[k], B[k]) ? R[k] : L[k];
+    if (v !== undefined) out[k] = v;
+  });
+  return out;
+}
 function mergeColl(base, local, remote) {
   const lm = new Map((local || []).map(x => [x.id, x])), rm = new Map((remote || []).map(x => [x.id, x]));
   const bm = base ? new Map(base.map(x => [x.id, x])) : null, out = [];
@@ -1043,7 +1056,7 @@ function mergeColl(base, local, remote) {
     const L = lm.get(id), R = rm.get(id);
     if (!bm) return R || L;                                   // erster Abgleich: alles vereinigen
     const B = bm.get(id);
-    if (L && R) return jeq(L, B) ? R : L;                     // beide da: wer geändert hat, gewinnt (lokal bei Konflikt)
+    if (L && R) return B ? mergeRecord(B, L, R) : R;          // beide da: Feld für Feld zusammenführen
     if (L) return B ? (jeq(L, B) ? null : L) : L;             // entfernt gelöscht? nur löschen, wenn lokal unverändert
     return B ? (jeq(R, B) ? null : R) : R;                    // lokal gelöscht? nur löschen, wenn entfernt unverändert
   };
