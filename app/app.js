@@ -618,6 +618,21 @@ function subjectStrip(ws) {
     </div>`;
   }).join('')}</div>`;
 }
+/* Heute gelernt: kurze Übersicht, wie viel Zeit heute in welches Fach ging (inkl. laufendem Timer) */
+function todaySubjectsHtml(t) {
+  const [d0, d1] = dayRange(t), by = new Map();
+  allSessions().filter(s => s.start >= d0 && s.start < d1).forEach(s => by.set(s.questId || '', (by.get(s.questId || '') || 0) + (s.end - s.start)));
+  const rows = [...by.entries()].filter(([, ms]) => ms >= 60000).map(([id, ms]) => ({ q: questById(id), ms, live: !!(S.active && ((S.active.taskId && (taskById(S.active.taskId) || {}).questId) || S.active.questId || '') === id) }))
+    .sort((a, b) => (!!isJob(a.q) - !!isJob(b.q)) || b.ms - a.ms);
+  if (!rows.length) return `<div class="card todaysubj empty-ts"><div class="colhead" style="margin:0">Heute gelernt</div><div class="hint">Noch keine Zeit erfasst. Starte mit <b>L</b> eine Lernzeit für ein Fach.</div></div>`;
+  const max = Math.max(...rows.map(r => r.ms));
+  const study = rows.filter(r => !isJob(r.q) && r.q).reduce((a, r) => a + r.ms, 0);
+  return `<div class="card todaysubj"><div class="colhead" style="margin:0 0 8px"><span>Heute gelernt</span><span class="count"><b>${fmtHd(study)}</b> Lernzeit</span></div>
+    ${rows.map(r => `<div class="ts-row ${isJob(r.q) ? 'job' : ''}" ${r.q ? `data-act="open-quest" data-id="${r.q.id}"` : ''} style="--c:${r.q ? r.q.color : 'var(--faint)'}" title="${r.q ? esc(r.q.name) : 'Ohne Fach'} · ${fmtH(r.ms)}">
+      <span class="ts-name">${r.live ? '<span class="pulse"></span>' : '<i></i>'}${r.q ? esc(r.q.name) : 'Ohne Fach'}${isJob(r.q) ? ' <small>Job</small>' : ''}</span>
+      <span class="ts-bar"><span class="fill ${patCls(r.q)}" style="width:${Math.max(4, r.ms / max * 100)}%"></span></span>
+      <b class="ts-h">${fmtH(r.ms)}</b></div>`).join('')}</div>`;
+}
 /* Ein-/ausgeklappte Abschnitte bei Heute (nur auf diesem Gerät gemerkt) */
 function todayFolds() { if (!UI.folds) { try { UI.folds = JSON.parse(localStorage.getItem('questbuch.fold') || '{}'); } catch (e) { UI.folds = {}; } } return UI.folds; }
 const todayFold = k => !!todayFolds()[k];
@@ -670,6 +685,7 @@ function viewToday() {
         ${UI.showDone ? `<div class="tasklist">${done.map(x => taskRow(x)).join('')}</div>` : ''}` : ''}
     </section>
     <section class="tlcol">
+      ${todaySubjectsHtml(t)}
       ${(() => { const k = UI.tlDay && UI.tlDay <= t ? UI.tlDay : t; const [x0, x1] = dayRange(k);
         return `<div class="colhead tl-nav"><span>Tagesverlauf${k !== t ? ` · <b class="tl-day">${fmtRel(k) === 'Gestern' ? 'Gestern' : fmtLong(k)}</b>` : ''}</span>
           <span class="tl-navbtns"><button class="iconbtn sm" data-act="tl-day" data-d="-1" title="Vorheriger Tag – vergangene Zeiten ansehen und korrigieren">${IC.left}</button>${k !== t ? `<button class="linkbtn" data-act="tl-day" data-d="0">Heute</button><button class="iconbtn sm" data-act="tl-day" data-d="1" title="Nächster Tag">${IC.right}</button>` : ''}</span></div>

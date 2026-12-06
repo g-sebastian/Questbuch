@@ -34,7 +34,8 @@ Ab dann läuft alles automatisch: beim Start, etwa 20 Sekunden nach jeder Änder
     - **Anstehend:** alles, was für spätere Tage geplant ist, nach Tag gruppiert.
     - Beide Abschnitte lassen sich mit ▾ einklappen.
   - Was gestern (oder früher) nicht erledigt wurde, schiebt Questbuch automatisch auf heute, beim Start und um Mitternacht. Diese Aufgaben stehen oben, die Uhrzeit entfällt, und **↻ 2** zeigt, wie oft eine Aufgabe schon verschoben wurde. Abschalten kannst du das unter ⚙ Einstellungen.
-  - Rechts zeigt der **Tagesverlauf** deine getrackten Zeiten als volle Blöcke und geplante Aufgaben als schraffierte Blöcke.
+  - Rechts oben steht **„Heute gelernt“**: pro Fach, wie lange du heute gelernt hast, inklusive laufendem Timer, dazu die Summe. Der Tutor-Job steht getrennt darunter.
+  - Darunter zeigt der **Tagesverlauf** deine getrackten Zeiten als volle Blöcke und geplante Aufgaben als schraffierte Blöcke.
   - Mit **‹** über dem Tagesverlauf blätterst du zu vergangenen Tagen. Ein Klick auf einen Block öffnet „Zeit bearbeiten“, dort änderst du Von/Bis oder löschst die Zeit. So korrigierst du z. B. einen vergessenen Timer.
   - Läuft ein Timer länger als 3 h oder über Mitternacht, fragt Questbuch beim Stoppen nach. Dann kannst du ihn mit einem Klick kürzen (0,5–3 h) oder genau korrigieren. Läuft beim Öffnen der App noch ein Timer von gestern, kommt dieselbe Frage.
   - Ziehst du eine Aufgabe in den Tagesverlauf, bekommt sie eine Uhrzeit. Ein Doppelklick auf eine freie Stelle trägt Zeit nach, z. B. eine Vorlesung.

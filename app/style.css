@@ -722,3 +722,18 @@ body { grid-template-columns: minmax(0, 1fr); }
 .tasklist.upcoming .up-day { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--muted); margin: 10px 2px 4px; }
 .tasklist.upcoming .up-day:first-child { margin-top: 2px; }
 .tasklist.upcoming .up-day span { font-weight: 400; color: var(--faint, var(--muted)); }
+
+/* Heute gelernt (pro Fach) */
+.todaysubj { padding: 12px 14px; margin-bottom: 14px; }
+.todaysubj .count b { color: var(--hours); font-weight: 700; }
+.ts-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(40px, 1fr) auto; align-items: center; gap: 10px; padding: 4px 2px; border-radius: 6px; cursor: pointer; font-size: 13px; }
+.ts-row:hover { background: var(--hover); }
+.ts-name { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ts-name i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
+.ts-name .pulse { color: var(--c); }
+.ts-name small { font-size: 10px; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.ts-bar { height: 6px; border-radius: 3px; background: var(--hover); overflow: hidden; }
+.ts-bar .fill { display: block; height: 100%; border-radius: 3px; }
+.ts-h { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 56px; text-align: right; }
+.ts-row.job { opacity: .75; }
+.empty-ts .hint { margin-top: 6px; }
