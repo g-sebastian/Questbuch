@@ -618,13 +618,18 @@ function subjectStrip(ws) {
     </div>`;
   }).join('')}</div>`;
 }
+/* Ein-/ausgeklappte Abschnitte bei Heute (nur auf diesem Gerät gemerkt) */
+function todayFolds() { if (!UI.folds) { try { UI.folds = JSON.parse(localStorage.getItem('questbuch.fold') || '{}'); } catch (e) { UI.folds = {}; } } return UI.folds; }
+const todayFold = k => !!todayFolds()[k];
 function viewToday() {
   const t = today(), ws = weekStart(t);
   const [d0, d1] = dayRange(t);
   const all = tasksOn(t), open = all.filter(x => !x.done), done = all.filter(x => x.done);
   const od = overdue();
   const odIds = new Set(od.map(x => x.id));
-  const due = dueSoon(7).filter(x => x.date !== t && !odIds.has(x.id));
+  const byDl = (a, b) => (a.deadline || '9999') < (b.deadline || '9999') ? -1 : (a.deadline || '9999') > (b.deadline || '9999') ? 1 : a.order - b.order;
+  const backlog = S.tasks.filter(x => !x.date && !x.done).sort(byDl);
+  const upcoming = S.tasks.filter(x => x.date && x.date > t && !x.done).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.order - b.order);
   const qh = questHours(d0, d1), dg = dailyGoalMs();
   const plannedToday = plannedMin(open);
   return `
@@ -652,8 +657,15 @@ function viewToday() {
       </div>
       ${od.length ? `<div class="colhead"><span>Liegengeblieben</span><button class="linkbtn" data-act="overdue-today">Alle auf heute</button></div>
         <div class="tasklist">${od.map(x => taskRow(x, { showDate: true })).join('')}</div>` : ''}
-      ${due.length ? `<div class="colhead"><span>Bald fällig</span><span class="count">T = heute einplanen</span></div>
-        <div class="tasklist">${due.map(x => taskRow(x, { showDate: true })).join('')}</div>` : ''}
+      ${(() => { // Ungeplant: alles ohne Datum – nichts geht unter (mit Deadline zuerst)
+        const fold = todayFold('backlog');
+        return `<div class="colhead"><button class="linkbtn foldbtn" data-act="today-fold" data-k="backlog">${fold ? '▸' : '▾'} Ungeplant</button><span class="count" title="T = heute · M = morgen einplanen">${backlog.length}</span></div>
+        ${fold ? '' : `${quickAdd('tbacklog', '', '', 'Irgendwann erledigen …  #fach !14.12.')}
+        <div class="dropzone tasklist" data-drop="backlog">${backlog.map(x => taskRow(x)).join('') || '<div class="empty">Keine ungeplanten Aufgaben. Zieh eine Aufgabe hierher, um sie ohne Datum abzulegen.</div>'}</div>`}`; })()}
+      ${upcoming.length ? (() => { // Anstehend: alles, was für einen späteren Tag geplant ist, nach Tag gruppiert
+        const fold = todayFold('upcoming'); let last = '';
+        return `<div class="colhead"><button class="linkbtn foldbtn" data-act="today-fold" data-k="upcoming">${fold ? '▸' : '▾'} Anstehend</button><span class="count">${upcoming.length}</span></div>
+        ${fold ? '' : `<div class="tasklist upcoming">${upcoming.map(x => { const h = x.date !== last ? `<div class="up-day">${x.date === addDays(t, 1) ? 'Morgen' : `${WD[wdIndex(x.date)]}, ${fmtShort(x.date)}`}<span>${daysUntil(x.date)} T.</span></div>` : ''; last = x.date; return h + taskRow(x); }).join('')}</div>`}`; })() : ''}
       ${done.length ? `<div class="colhead"><button class="linkbtn" data-act="toggle-done-list">${UI.showDone ? '▾' : '▸'} Erledigt (${done.length})</button></div>
         ${UI.showDone ? `<div class="tasklist">${done.map(x => taskRow(x)).join('')}</div>` : ''}` : ''}
     </section>
@@ -2297,6 +2309,7 @@ const ACT = {
   'review-week': d => { UI.reviewOffset = +d.o; render(); },
   'overdue-today': () => { const t = today(); overdue().forEach(x => moveTask(x, t)); commit(); toast('Auf heute verschoben'); },
   'toggle-done-list': () => { UI.showDone = !UI.showDone; render(); },
+  'today-fold': d => { const f = todayFolds(); f[d.k] = !f[d.k]; try { localStorage.setItem('questbuch.fold', JSON.stringify(f)); } catch (e) { } render(); },
   'hide-keys': () => { S.settings.showKeys = false; commit(); toast('Kürzel-Leiste ausgeblendet · wieder an unter ⚙ Einstellungen'); },
   palette: () => openPalette(),
   settings: () => openSettings(),

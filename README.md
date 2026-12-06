@@ -29,7 +29,10 @@ Ab dann läuft alles automatisch: beim Start, etwa 20 Sekunden nach jeder Änder
 
 ## Ansichten
 - **Heute**: Ganz oben steht dein Datum mit den Stunden von heute im Vergleich zum Tagesziel. Darunter zeigt eine Leiste jedes Fach mit seinen Stunden in dieser Woche, gemessen am Wochenziel. Ein Strich markiert den Soll-Stand bis heute, daneben steht „x h voraus“ oder „x h hinterher“.
-  - Links stehen die Aufgaben als Karten in der Fachfarbe, mit Uhrzeit, geschätzter Dauer und Deadline.
+  - Links stehen die Aufgaben als Karten in der Fachfarbe, mit Uhrzeit, geschätzter Dauer und Deadline. Darunter siehst du **alle** übrigen offenen Aufgaben, damit nichts untergeht:
+    - **Ungeplant:** alles ohne Datum, Aufgaben mit Deadline zuerst. Mit T legst du eine ausgewählte Aufgabe auf heute, mit M auf morgen. Ziehst du eine Aufgabe hierher, verliert sie ihr Datum.
+    - **Anstehend:** alles, was für spätere Tage geplant ist, nach Tag gruppiert.
+    - Beide Abschnitte lassen sich mit ▾ einklappen.
   - Was gestern (oder früher) nicht erledigt wurde, schiebt Questbuch automatisch auf heute, beim Start und um Mitternacht. Diese Aufgaben stehen oben, die Uhrzeit entfällt, und **↻ 2** zeigt, wie oft eine Aufgabe schon verschoben wurde. Abschalten kannst du das unter ⚙ Einstellungen.
   - Rechts zeigt der **Tagesverlauf** deine getrackten Zeiten als volle Blöcke und geplante Aufgaben als schraffierte Blöcke.
   - Mit **‹** über dem Tagesverlauf blätterst du zu vergangenen Tagen. Ein Klick auf einen Block öffnet „Zeit bearbeiten“, dort änderst du Von/Bis oder löschst die Zeit. So korrigierst du z. B. einen vergessenen Timer.
