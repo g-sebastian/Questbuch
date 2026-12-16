@@ -1767,10 +1767,17 @@ const roundUp = (ms, step) => Math.ceil(Math.round(ms / 60000) / step) * step * 
 /* Kategorie eines Job-Eintrags: Tutorium (gehaltene Termine), Meeting, sonst Vorbereitung */
 const JOB_CATS = { prep: 'Vorbereitung', tut: 'Tutorium', meet: 'Meeting' };
 function jobCat(s) {
-  const e = s.ttId && ttById(s.ttId), txt = (s.label || '') + ' ' + (e ? ttTitle(e) : '');
-  if (e && e.kind === 'meeting' || /meeting|besprechung|sitzung/i.test(txt)) return 'meet';
-  // Tutorium: Termin-Art Tutorium/Übung … oder „Tutorium“/„Übung“ im Namen (auch bei Art „Sonstiges“)
-  if (e && ['tutorium', 'uebung', 'praktikum', 'seminar', 'vorlesung'].includes(e.kind) || /tutorium|übung|uebung/i.test(txt)) return 'tut';
+  const e = s.ttId && ttById(s.ttId), label = s.label || '';
+  const MEET = /meeting|besprechung|sitzung/i, TUT = /tutorium|übung|uebung|\btut\b/i;
+  // Termine aus dem Stundenplan: Art bzw. Titel entscheidet
+  if (e) {
+    if (e.kind === 'meeting' || MEET.test(ttTitle(e))) return 'meet';
+    if (['tutorium', 'uebung', 'praktikum', 'seminar', 'vorlesung'].includes(e.kind) || TUT.test(ttTitle(e))) return 'tut';
+  }
+  // „Vorbereitung Tutorium“, „Tutorium vorbereiten“, Korrektur … ist Vorbereitung, nicht das Tutorium selbst
+  if (/vorbereit|vorzubereit|korrektur|korrigier|aufgabe/i.test(label)) return 'prep';
+  if (MEET.test(label)) return 'meet';
+  if (TUT.test(label)) return 'tut';
   return 'prep';
 }
 /* Pro Tag ein Block je Kategorie: Beginn + aufgerundete Dauer, Vorbereitung weicht Tutorium/Meeting aus */
