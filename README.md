@@ -3,14 +3,14 @@
 Ein Uni-Planer für Windows und Linux. Er verbindet Fächer mit Wochenzielen und ECTS-Pensum, einen Tagesplan mit Zeitleiste, einen Wochenplan, Stundenplan, Klausuren und einen Stundenzettel für Tutor-Jobs. Der Rückblick zeigt, ob du genug Zeit in deine Fächer steckst. Alles läuft lokal. Optional synchronisiert Questbuch deine Daten über ein privates GitHub-Repo zwischen mehreren Geräten.
 
 ## Installation / Update
-**Windows:** `Installieren.cmd` doppelklicken. Das Skript kopiert die App nach `%USERPROFILE%\Questbuch`, baut den Starter `Questbuch.exe` und legt die Verknüpfung „Questbuch“ auf dem Desktop und im Startmenü an.
+**Windows:** `Installieren.cmd` doppelklicken. Das Skript kopiert die App nach `%USERPROFILE%\Questbuch`, baut den Starter `Questbuch.exe` und legt die Verknüpfung „Questbuch“ auf dem Desktop und im Startmenü an. Das ist nur einmal nötig: Danach sucht Questbuch bei jedem Start auf GitHub nach einer neuen Version und spielt sie automatisch ein. Ohne Internet startet einfach die vorhandene Version. Nur wenn sich der Starter selbst ändert (`tools/Launcher.cs`), musst du `Installieren.cmd` erneut ausführen.
 
 **Linux** (z. B. Omarchy/Arch, braucht Chromium, Chrome, Brave oder Edge):
 ```bash
 git clone https://github.com/g-sebastian/Questbuch.git ~/Questbuch
 cd ~/Questbuch && ./install-linux.sh
 ```
-Danach findest du Questbuch im App-Menü (Omarchy: Super + Leertaste) oder startest es mit `questbuch`. Ein Update holst du mit `git pull && ./install-linux.sh`.
+Danach findest du Questbuch im App-Menü (Omarchy: Super + Leertaste) oder startest es mit `questbuch`. Ein Update holst du mit `questbuch update`.
 
 Deine Daten bleiben bei jedem Update erhalten.
 
@@ -113,7 +113,8 @@ Das **Tagesziel** ist die Summe der Wochenziele geteilt durch deine Lerntage pro
 ## Für Entwickler
 - **Aufbau:**
   - `app/` ist die eigentliche App: `index.html`, `app.js` (gesamte Logik) und `style.css`. Es ist reines HTML, CSS und JavaScript, ohne Framework, Abhängigkeiten oder Build-Schritt.
-  - `tools/Launcher.cs` ist der Starter `Questbuch.exe` (C#). `Installieren.ps1` kompiliert ihn beim Installieren und öffnet die App in einem eigenen Edge-Fenster (`--app`, eigenes Profil).
+  - `tools/Launcher.cs` ist der Starter `Questbuch.exe` (C#). `Installieren.ps1` kompiliert ihn beim Installieren und öffnet die App in einem eigenen Edge-Fenster (`--app`, eigenes Profil). Vorher vergleicht er den Commit in `version.txt` mit `main` auf GitHub und ersetzt bei Bedarf `app/`. Fehler stehen in `%USERPROFILE%\Questbuch\update-fehler.log`.
+  - **Update veröffentlichen:** auf `main` pushen. Mehr ist nicht nötig, beide Geräte holen sich den Stand von dort.
   - `Installieren.ps1` / `Installieren.cmd` erledigen Installation und Update: App kopieren, Starter bauen, Desktop- und Startmenü-Verknüpfung anlegen.
   - `install-linux.sh` installiert unter Linux: App kopieren, Starter `~/.local/bin/questbuch` und Menüeintrag (`.desktop`) anlegen.
   - `tools/make-icon.ps1` erzeugt die Icons (PNG/ICO) aus `tools/icons/c-fahne.svg`.

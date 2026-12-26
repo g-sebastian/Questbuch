@@ -22,6 +22,17 @@ New-Item -ItemType Directory -Force $appDir | Out-Null
 Copy-Item (Join-Path $src '*') $appDir -Recurse -Force
 $icon = Join-Path $appDir 'icon.ico'
 
+# Stand merken, auf dem diese Kopie beruht. Questbuch.exe aktualisiert sich, sobald GitHub
+# weiter ist. Ohne Git (ZIP-Download) holt der erste Start einfach die neueste Version.
+$versionFile = Join-Path $base 'version.txt'
+Remove-Item $versionFile -Force -ErrorAction SilentlyContinue
+try {
+  if (Test-Path (Join-Path $PSScriptRoot '.git')) {
+    $commit = git -C $PSScriptRoot merge-base HEAD origin/main
+    if ($LASTEXITCODE -eq 0 -and $commit) { [IO.File]::WriteAllText($versionFile, "$commit") }
+  }
+} catch {}
+
 # Starter-EXE mit Icon bauen (C#-Compiler aus .NET Framework, ist in Windows enthalten)
 $code = Get-Content (Join-Path $PSScriptRoot 'tools\Launcher.cs') -Raw
 $cp = New-Object System.CodeDom.Compiler.CompilerParameters
@@ -30,6 +41,8 @@ $cp.OutputAssembly = $exe
 $cp.CompilerOptions = "/target:winexe /win32icon:`"$icon`" /optimize"
 [void]$cp.ReferencedAssemblies.Add('System.dll')
 [void]$cp.ReferencedAssemblies.Add('System.Windows.Forms.dll')
+[void]$cp.ReferencedAssemblies.Add('System.IO.Compression.dll')
+[void]$cp.ReferencedAssemblies.Add('System.IO.Compression.FileSystem.dll')
 if (Test-Path $exe) { Remove-Item $exe -Force }
 Add-Type -TypeDefinition $code -Language CSharp -CompilerParameters $cp
 
