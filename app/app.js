@@ -901,19 +901,29 @@ function openExamModal(x, def = {}) {
 /* ---- Import aus TUMonline („Meine Prüfungen“ kopieren und einfügen) ---- */
 const MON_IDX = { jan: 0, feb: 1, mär: 2, mar: 2, apr: 3, mai: 4, jun: 5, jul: 6, aug: 7, sep: 8, okt: 9, nov: 10, dez: 11 };
 const shortRoom = l => l.replace(/\s*\([\d.A-Z]+\)\s*$/, '').replace(/\s+/g, ' ').trim();
+/* Je nach Kopierweg kommen Links als Markdown „[Text](URL)“ an: nur den Text behalten */
+const unlinkMd = l => l.replace(/\[((?:\\.|[^\]\\])*)\]\([^)]*\)/g, ' $1 ').replace(/\\([[\]])/g, '$1').replace(/\s+/g, ' ').trim();
+/* TUMonline ändert das Layout gelegentlich: Nummer und Titel sowie Tag und Monat stehen mal in einer, mal in zwei Zeilen */
 function parseTumExams(text) {
   const lines = String(text || '').split(/\r?\n/).map(l => l.trim());
   const out = []; let cur = null;
   const flush = () => { if (cur && cur.date) out.push(cur); cur = null; };
   for (let i = 0; i < lines.length; i++) {
-    const l = lines[i].replace(/^\*\s*/, '');
+    const raw = lines[i].replace(/^\*\s*/, ''), l = unlinkMd(raw);
     if (/^(Modulprüfung|Prüfung|Wiederholungsprüfung|Modulteilprüfung)\b/i.test(l)) { flush(); cur = { kindHint: l, rooms: [], extra: [] }; continue; }
     if (!cur) continue;
     let m;
-    if (!cur.code && /^[A-Za-z]{2,3}\d{3,5}$/.test(l)) { cur.code = l.toUpperCase(); continue; }
-    if (!cur.course && (m = l.match(/^\[([^\]]+)\]\([^)]*\)/))) { cur.course = m[1].trim(); continue; }
-    if (!cur.date && (m = l.match(/^(\d{1,2})\s*([A-Za-zä]{3})[a-zä]*\.?\s+(\d{4})$/i))) {
-      const mo = MON_IDX[m[2].toLowerCase()]; if (mo != null) cur.date = `${m[3]}-${pad(mo + 1)}-${pad(+m[1])}`; continue;
+    if (!cur.date) {
+      if (!l) continue;
+      if (/^\d{1,2}\.?$/.test(l)) { cur.day = parseInt(l, 10); continue; }
+      if ((m = l.match(/^(?:(\d{1,2})\.?\s*)?([A-Za-zä]{3})[a-zä]*\.?\s+(\d{4})$/i)) && MON_IDX[m[2].toLowerCase()] != null && (m[1] || cur.day)) {
+        cur.date = `${m[3]}-${pad(MON_IDX[m[2].toLowerCase()] + 1)}-${pad(+(m[1] || cur.day))}`; continue;
+      }
+      let title = l;
+      if (!cur.code && (m = l.match(/^([A-Za-z]{2,4}\d{3,7})(?!\d)\s*(.*)$/))) { cur.code = m[1].toUpperCase(); title = m[2]; }
+      title = title.replace(/(^|\s+)\d{4}\s*[WS]$/, '').trim(); // Semester „2026 W“ abschneiden
+      if (!cur.course && title && (cur.code || raw.startsWith('['))) cur.course = title;
+      continue;
     }
     if (cur.date && !cur.time && (m = l.match(/^(\d{1,2}:\d{2})\s*[-–]\s*(\d{1,2}:\d{2})$/))) {
       cur.time = mToHM(parseHM(m[1])); cur.duration = parseHM(m[2]) - parseHM(m[1]); cur.inRooms = true; continue;
@@ -923,10 +933,11 @@ function parseTumExams(text) {
       else if (l && !/ort noch nicht festgelegt/i.test(l)) { cur.rooms.push(shortRoom(l)); continue; }
       else continue;
     }
-    if ((m = l.match(/^Abmeldung bis\s*([\d.]+)/i))) { cur.abmeldung = m[1]; continue; }
+    if (/^Abmeldung bis:?$/i.test(l)) { cur.abNext = true; continue; } // Datum steht in der nächsten Zeile
+    if ((m = l.match(cur.abNext ? /^([\d.]+)/ : /^Abmeldung bis:?\s*([\d.]+)/i))) { cur.abmeldung = m[1]; cur.abNext = false; continue; }
     if (/^Bereits angemeldet/i.test(l)) { cur.registered = true; continue; }
     if (/Zur Prüfungsabmeldung/i.test(l)) { cur.tail = true; continue; }
-    if (cur.tail && l && !/^\[|^Studium|^Studienplan/i.test(l)) cur.extra.push(l.replace(/"/g, ''));
+    if (cur.tail && l && !/^\[|^Studium|^Studienplan/i.test(raw)) cur.extra.push(l.replace(/"/g, ''));
   }
   flush();
   return out.map(c => {
